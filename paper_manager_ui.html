@@ -2085,8 +2085,134 @@ function corrPickerSearchKeydown(event, pickerId) {
     const picker = document.getElementById(pickerId);
     if (!picker) return;
     const first = picker.querySelector('.corr-picker-item:not(.hidden-by-filter)');
-    if (first) first.click();
+    if (!first) return;
+    const val = first.dataset.value ?? '';
+    if (picker.dataset.listPicker === '1') selectListPicker(pickerId, val);
+    else selectCorrPicker(pickerId, val);
   }
+}
+
+function _listPickerValue(item, valueKey) {
+  if (item == null) return '';
+  if (typeof item === 'string') return item;
+  return String(item[valueKey] ?? item.name ?? '');
+}
+
+function _listPickerLabel(item) {
+  if (item == null) return '';
+  if (typeof item === 'string') return item;
+  return item.name ?? item.label ?? String(item);
+}
+
+/** Durchsuchbarer Dropdown für Dokumenttypen, Speicherpfade, … (gleiches UI wie Korrespondenten-Picker). */
+function renderListPicker({
+  pickerId, hiddenId, items, selectedValue, emptyLabel,
+  valueKey = 'name', tagContainer = '', searchPlaceholder = 'Filtern…',
+}) {
+  const sorted = [...(items || [])].sort((a, b) =>
+    _listPickerLabel(a).localeCompare(_listPickerLabel(b), 'de', { sensitivity: 'base' }));
+  const sel = selectedValue != null && selectedValue !== '' ? String(selectedValue) : '';
+  let triggerLabel = emptyLabel;
+  if (sel) {
+    const found = sorted.find(e => _listPickerValue(e, valueKey) === sel);
+    if (found) triggerLabel = _listPickerLabel(found);
+  }
+  const escVal = (raw) => String(raw).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const menu = [
+    `<div class="corr-picker-item${sel ? '' : ' selected'}" data-value="" data-search="" onclick="selectListPicker('${pickerId}','')">
+      <span class="corr-name" style="color:var(--muted)">${_escHtml(emptyLabel)}</span>
+    </div>`,
+    ...sorted.map(e => {
+      const rawVal = _listPickerValue(e, valueKey);
+      const label = _listPickerLabel(e);
+      const cls = ['corr-picker-item', sel === String(rawVal) ? 'selected' : ''].filter(Boolean).join(' ');
+      return `<div class="${cls}" data-value="${_escHtml(rawVal)}" data-search="${_escAttr(label.toLowerCase())}" onclick="selectListPicker('${pickerId}','${escVal(rawVal)}')">
+        <span class="corr-name">${_escHtml(label)}</span>
+      </div>`;
+    }),
+  ].join('');
+  const tagAttr = tagContainer ? ` data-tag-container="${_escAttr(tagContainer)}"` : '';
+  return `<div class="corr-picker" id="${pickerId}" data-list-picker="1" data-value-key="${valueKey}" data-empty-label="${_escAttr(emptyLabel)}"${tagAttr}>
+    <button type="button" class="corr-picker-trigger" onclick="toggleCorrPicker('${pickerId}', event)">
+      <span class="corr-name" style="${sel ? '' : 'color:var(--muted)'}">${_escHtml(triggerLabel)}</span>
+      <span class="corr-picker-caret">▾</span>
+    </button>
+    <div class="corr-picker-menu">
+      <div class="corr-picker-search-wrap">
+        <input type="search" class="corr-picker-search" autocomplete="off" spellcheck="false"
+          placeholder="${_escAttr(searchPlaceholder)}" aria-label="${_escAttr(searchPlaceholder)}"
+          oninput="filterCorrPicker('${pickerId}', this.value)"
+          onkeydown="corrPickerSearchKeydown(event, '${pickerId}')">
+      </div>
+      ${menu}
+    </div>
+    <input type="hidden" id="${hiddenId}" value="${_escHtml(sel)}">
+  </div>`;
+}
+
+function renderDocTypePicker(pickerId, hiddenId, selectedValue) {
+  return renderListPicker({
+    pickerId,
+    hiddenId,
+    items: window._allDocTypes || allDocTypes || [],
+    selectedValue: selectedValue || '',
+    emptyLabel: '— kein Standard-Typ —',
+    valueKey: 'name',
+    searchPlaceholder: 'Dokumenttyp filtern…',
+  });
+}
+
+function renderStoragePathAddPicker(pickerId, tagContainerId) {
+  return renderListPicker({
+    pickerId,
+    hiddenId: `${pickerId}-hidden`,
+    items: allStoragePaths || [],
+    selectedValue: '',
+    emptyLabel: '— Ordner aus Liste hinzufügen —',
+    valueKey: 'name',
+    tagContainer: tagContainerId,
+    searchPlaceholder: 'Ordnerpfad filtern…',
+  });
+}
+
+function selectListPicker(pickerId, value) {
+  const picker = document.getElementById(pickerId);
+  if (!picker) return;
+  const emptyLabel = picker.dataset.emptyLabel || '—';
+  const hidden = picker.querySelector('input[type="hidden"]');
+  const tagContainer = picker.dataset.tagContainer || '';
+  const raw = value == null ? '' : String(value);
+
+  if (tagContainer && raw) {
+    addTagDirect(tagContainer, raw);
+    if (hidden) hidden.value = '';
+    const trigger = picker.querySelector('.corr-picker-trigger');
+    if (trigger) {
+      trigger.innerHTML = `<span class="corr-name" style="color:var(--muted)">${_escHtml(emptyLabel)}</span><span class="corr-picker-caret">▾</span>`;
+    }
+    picker.querySelectorAll('.corr-picker-item').forEach(el => {
+      el.classList.toggle('selected', (el.dataset.value || '') === '');
+    });
+    const inp = picker.querySelector('.corr-picker-search');
+    if (inp) { inp.value = ''; filterCorrPicker(pickerId, ''); }
+    picker.classList.remove('open');
+    return;
+  }
+
+  if (hidden) hidden.value = raw;
+  const trigger = picker.querySelector('.corr-picker-trigger');
+  let label = emptyLabel;
+  if (raw) {
+    const row = picker.querySelector(`.corr-picker-item[data-value="${CSS.escape(raw)}"]`);
+    label = row?.querySelector('.corr-name')?.textContent?.trim() || raw;
+  }
+  if (trigger) {
+    trigger.innerHTML = `<span class="corr-name" style="${raw ? '' : 'color:var(--muted)'}">${_escHtml(label)}</span><span class="corr-picker-caret">▾</span>`;
+  }
+  picker.querySelectorAll('.corr-picker-item').forEach(el => {
+    el.classList.toggle('selected', (el.dataset.value || '') === raw);
+  });
+  picker.classList.remove('open');
 }
 
 function toggleCorrPicker(pickerId, event) {
@@ -2358,12 +2484,7 @@ function renderPanelNeu(entry, i, docContent, docIds) {
             (wird als Default-DokTyp bei neuen Dokumenten dieses Korrespondenten verwendet)
           </span>
         </label>
-        <select id="f-typ">
-          <option value="">— kein Standard-Typ —</option>
-          ${(window._allDocTypes||allDocTypes||[]).map(t =>
-            `<option value="${t.name}" ${(e.default_dokumenttyp||e.typ||'')=== t.name?'selected':''}>${t.name}</option>`
-          ).join('')}
-        </select>
+        ${renderDocTypePicker('picker-f-typ', 'f-typ', e.default_dokumenttyp || e.typ || '')}
       </div>
       <div class="field-group">
         <label>Varianten (Enter zum Hinzufügen)</label>
@@ -2438,11 +2559,8 @@ function renderPanelNeu(entry, i, docContent, docIds) {
         </label>
         <div class="tags-input" id="tags-ordner" data-tags='${JSON.stringify(e.typische_ordner||[])}'>
           ${(e.typische_ordner||[]).map(o => tagChip(o, 'tags-ordner')).join('')}
-          <select id="f-ordner-select" onchange="addTagDirect('tags-ordner',this.value);this.value=''">
-            <option value="">— Ordner aus Liste hinzufügen —</option>
-            ${allStoragePaths.map(sp => `<option value="${sp.name}">${sp.name}</option>`).join('')}
-          </select>
         </div>
+        <div style="margin-top:6px">${renderStoragePathAddPicker(`picker-ordner-${i}`, 'tags-ordner')}</div>
       </div>
       <div class="field-group">
         <label>Notiz</label>
@@ -2879,10 +2997,7 @@ async function openCorrCreate() {
       </div>
       <div class="field-group">
         <label>Standard-Dokumenttyp</label>
-        <select id="cf-typ">
-          <option value="">— kein Standard-Typ —</option>
-          ${(window._allDocTypes||[]).map(t => `<option value="${t.name}">${t.name}</option>`).join('')}
-        </select>
+        ${renderDocTypePicker('picker-cf-typ', 'cf-typ', '')}
       </div>
       <div class="field-group">
         <label>Varianten (Enter)</label>
@@ -2937,12 +3052,8 @@ async function openCorrCreate() {
       </div>
       <div class="field-group">
         <label>Typische Ordner</label>
-        <div class="tags-input" id="tags-cf-ordner" data-tags='[]'>
-          <select id="cf-ordner-select" onchange="addTagDirect('tags-cf-ordner',this.value);this.value=''">
-            <option value="">— Ordner hinzufügen —</option>
-            ${allStoragePaths.map(sp => `<option value="${sp.name}">${sp.name}</option>`).join('')}
-          </select>
-        </div>
+        <div class="tags-input" id="tags-cf-ordner" data-tags='[]'></div>
+        <div style="margin-top:6px">${renderStoragePathAddPicker('picker-cf-ordner', 'tags-cf-ordner')}</div>
       </div>
       <div class="field-group">
         <label>Notiz</label>
@@ -3319,12 +3430,7 @@ function toggleCorrEdit(idx, entry) {
       </div>
       <div class="field-group">
         <label>Standard-Dokumenttyp</label>
-        <select id="ce-typ-${idx}">
-          <option value="">— kein Standard-Typ —</option>
-          ${(window._allDocTypes||[]).map(t =>
-            `<option value="${t.name}" ${(entry.default_dokumenttyp||entry.typ||'')===t.name?'selected':''}>${t.name}</option>`
-          ).join('')}
-        </select>
+        ${renderDocTypePicker(`picker-ce-typ-${idx}`, `ce-typ-${idx}`, entry.default_dokumenttyp || entry.typ || '')}
       </div>
       <div class="field-group">
         <label>Varianten</label>
@@ -3406,11 +3512,8 @@ function toggleCorrEdit(idx, entry) {
         <label>Typische Ordner</label>
         <div class="tags-input" id="ce-ord-${idx}" data-tags='${JSON.stringify(entry.typische_ordner||[])}'>
           ${(entry.typische_ordner||[]).map(v => tagChip(v, `ce-ord-${idx}`)).join('')}
-          <select onchange="addTagDirect('ce-ord-${idx}',this.value);this.value=''">
-            <option value="">— Ordner aus Liste hinzufügen —</option>
-            ${allStoragePaths.map(sp => `<option value="${sp.name}">${sp.name}</option>`).join('')}
-          </select>
         </div>
+        <div style="margin-top:6px">${renderStoragePathAddPicker(`picker-ce-ord-${idx}`, `ce-ord-${idx}`)}</div>
       </div>
       <div class="field-group">
         <label>Fix-Tags
