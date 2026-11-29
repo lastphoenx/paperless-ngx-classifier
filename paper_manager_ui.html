@@ -133,6 +133,19 @@
     border-radius: var(--radius); box-shadow: 0 10px 28px rgba(0,0,0,.45);
   }
   .corr-picker.open .corr-picker-menu { display: block; }
+  .corr-picker-search-wrap {
+    position: sticky; top: 0; z-index: 1;
+    padding: 8px; background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .corr-picker-search {
+    width: 100%; box-sizing: border-box;
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); border-radius: var(--radius);
+    padding: 6px 8px; font-family: var(--font); font-size: 13px;
+  }
+  .corr-picker-search:focus { outline: none; border-color: var(--accent); }
+  .corr-picker-item.hidden-by-filter { display: none !important; }
   .corr-picker-item {
     display: flex; align-items: center; gap: 8px; padding: 8px 10px;
     cursor: pointer; border-bottom: 1px solid rgba(42,45,58,.6);
@@ -2002,19 +2015,26 @@ function corrPickerTriggerHtml(entry, emptyLabel) {
   return `<span class="corr-name">${_escHtml(entry.name)}</span>${corrPickerBadgesHtml(entry)}`;
 }
 
+function _corrPickerSearchBlob(e) {
+  return [e?.name, e?.kuerzel, ...(e?.varianten || []), ...(e?.match_strings || [])]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
+
 function renderCorrPicker({ pickerId, hiddenId, items, selectedValue, valueKey = 'id', emptyLabel = '— kein Korrespondent —' }) {
   const sorted = sortCorrespondentsForPicker(items);
   const sel = selectedValue != null && selectedValue !== '' ? String(selectedValue) : '';
   const selected = _corrPickerFindEntry(sorted, sel, valueKey);
   const menu = [
-    `<div class="corr-picker-item${sel ? '' : ' selected'}" data-value="" onclick="selectCorrPicker('${pickerId}','')">
+    `<div class="corr-picker-item${sel ? '' : ' selected'}" data-value="" data-search="" onclick="selectCorrPicker('${pickerId}','')">
       <span class="corr-name" style="color:var(--muted)">${_escHtml(emptyLabel)}</span>
     </div>`,
     ...sorted.map(e => {
       const rawVal = _corrPickerValueOf(e, valueKey);
       const valEsc = _escHtml(rawVal);
       const cls = ['corr-picker-item', e.platzhalter ? 'placeholder-row' : '', sel === String(rawVal) ? 'selected' : ''].filter(Boolean).join(' ');
-      return `<div class="${cls}" data-value="${valEsc}" onclick="selectCorrPicker('${pickerId}','${String(rawVal).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')">
+      return `<div class="${cls}" data-value="${valEsc}" data-search="${_escAttr(_corrPickerSearchBlob(e))}" onclick="selectCorrPicker('${pickerId}','${String(rawVal).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')">
         <span class="corr-name">${_escHtml(e.name)}</span>${corrPickerBadgesHtml(e)}
       </div>`;
     }),
@@ -2024,9 +2044,49 @@ function renderCorrPicker({ pickerId, hiddenId, items, selectedValue, valueKey =
       ${corrPickerTriggerHtml(selected, emptyLabel)}
       <span class="corr-picker-caret">▾</span>
     </button>
-    <div class="corr-picker-menu">${menu}</div>
+    <div class="corr-picker-menu">
+      <div class="corr-picker-search-wrap">
+        <input type="search" class="corr-picker-search" autocomplete="off" spellcheck="false"
+          placeholder="Korrespondent filtern…" aria-label="Korrespondent filtern"
+          oninput="filterCorrPicker('${pickerId}', this.value)"
+          onkeydown="corrPickerSearchKeydown(event, '${pickerId}')">
+      </div>
+      ${menu}
+    </div>
     <input type="hidden" id="${hiddenId}" value="${_escHtml(sel)}">
   </div>`;
+}
+
+function filterCorrPicker(pickerId, query) {
+  const picker = document.getElementById(pickerId);
+  if (!picker) return;
+  const q = (query || '').trim().toLowerCase();
+  const words = q.split(/\s+/).filter(w => w.length > 0);
+  picker.querySelectorAll('.corr-picker-item').forEach(el => {
+    const isEmptyRow = (el.dataset.value || '') === '';
+    if (isEmptyRow) {
+      el.classList.toggle('hidden-by-filter', words.length > 0);
+      return;
+    }
+    const blob = (el.dataset.search || el.querySelector('.corr-name')?.textContent || '').toLowerCase();
+    const match = !words.length || words.every(w => blob.includes(w));
+    el.classList.toggle('hidden-by-filter', !match);
+  });
+}
+
+function corrPickerSearchKeydown(event, pickerId) {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    document.getElementById(pickerId)?.classList.remove('open');
+    return;
+  }
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    const picker = document.getElementById(pickerId);
+    if (!picker) return;
+    const first = picker.querySelector('.corr-picker-item:not(.hidden-by-filter)');
+    if (first) first.click();
+  }
 }
 
 function toggleCorrPicker(pickerId, event) {
@@ -2035,7 +2095,15 @@ function toggleCorrPicker(pickerId, event) {
   if (!picker) return;
   const open = picker.classList.contains('open');
   document.querySelectorAll('.corr-picker.open').forEach(p => p.classList.remove('open'));
-  if (!open) picker.classList.add('open');
+  if (!open) {
+    picker.classList.add('open');
+    const inp = picker.querySelector('.corr-picker-search');
+    if (inp) {
+      inp.value = '';
+      filterCorrPicker(pickerId, '');
+      setTimeout(() => inp.focus(), 0);
+    }
+  }
 }
 
 function selectCorrPicker(pickerId, value) {
@@ -2059,7 +2127,8 @@ function selectCorrPicker(pickerId, value) {
   picker.classList.remove('open');
 }
 
-document.addEventListener('click', () => {
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest('.corr-picker')) return;
   document.querySelectorAll('.corr-picker.open').forEach(p => p.classList.remove('open'));
 });
 
