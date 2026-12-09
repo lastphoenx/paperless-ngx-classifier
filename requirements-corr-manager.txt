@@ -1,10 +1,10 @@
 fastapi>=0.165.0
-uvicorn[standard]>=0.54.0
+uvicorn[standard]>=0.55.0
 requests>=2.34.2
-pydantic>=2.14.3
-rapidfuzz>=3.14.6
+pydantic>=2.14.4
+rapidfuzz>=3.14.7
 python-multipart>=0.0.34
-pdf2image>=1.17.0
+pdf2image>=1.17.1
 pyzbar>=0.1.9
 Pillow>=10.4.0
 phonenumbers>=8.13.55
