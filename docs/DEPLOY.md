@@ -17,7 +17,7 @@ git commit -m "fix(security): proxy auth, legacy-split hardening, regex validati
 git push origin main
 ```
 
-`doku/` ist ein **separates** Repo (`lastphoenx/doku`) — Vaultwarden-Doku etc. dort separat committen/pushen.
+`doku/` ist ein **separates** Repo ([`lastphoenx/Doku`](https://github.com/lastphoenx/Doku); Remote z. B. `git@github-user:lastphoenx/Doku.git`) — Vaultwarden-Doku etc. dort separat committen/pushen.
 
 ---
 
