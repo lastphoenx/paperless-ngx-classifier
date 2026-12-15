@@ -26,6 +26,8 @@ paper_manager_ui.html   → SPA ohne Build-Step
 
 **Repo-Klon auf Server:** `/opt/paperless-ngx-classifier`
 
+**Speicher Prod (Invariante):** PDFs auf **NAS (NFS)** — `PAPERLESS_MEDIA_ROOT` / Mount `paperless-media`; **DB + Suchindex** auf **CT-LVM** (`postgres/`, `PAPERLESS_DATA_DIR=/mnt/paperless-data/data`). Nicht verwechseln mit `DATA_DIR` = keine PDFs. Ausführlich: privates `doku/…/CT121-DOKU-INDEX.md` § Speicher · [`UPGRADE_PATCH.md`](UPGRADE_PATCH.md).
+
 ---
 
 ## 2. Verzeichnis & Module

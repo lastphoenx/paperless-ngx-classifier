@@ -7,11 +7,11 @@ Upgrade von **2.20.15** → **3.x** mit **paperless-ngx-classifier**, paper.mana
 | Check | Status |
 |-------|--------|
 | Erst-Migration 2.20.15 → 3.1.2 | ✓ (Sep 2026) |
-| **Aktuelles Image** | `ghcr.io/paperless-ngx/paperless-ngx:3.5.1` |
+| **Aktuelles Image** | `ghcr.io/paperless-ngx/paperless-ngx:3.6.1` |
 | Legacy-Import | ✓ abgeschlossen |
 | Classifier v3-API | ✓ `Accept: version=9` |
 
-**Nach 3.1.2:** Patch-Upgrades nur Image-Pin + `docker compose pull` + `--force-recreate webserver` — siehe [PAPERLESS_SAVED_VIEWS.md](./PAPERLESS_SAVED_VIEWS.md) § «Upgrade 3.1.2 → 3.5.1».
+**Nach 3.1.2:** Patch-Upgrades **nur** `webserver` — siehe [UPGRADE_PATCH.md](./UPGRADE_PATCH.md) (nicht `docker compose pull` ohne Service).
 
 **Neue Features nutzen:** Gespeicherte Ansichten, Dashboard, Workflows, Barcodes → [PAPERLESS_SAVED_VIEWS.md](./PAPERLESS_SAVED_VIEWS.md).
 

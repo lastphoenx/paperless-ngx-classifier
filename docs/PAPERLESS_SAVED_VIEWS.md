@@ -1,9 +1,9 @@
 # Paperless-NGX — Gespeicherte Ansichten, Dashboard & 3.5.x
 
-**Produktion CT 121:** Paperless **3.5.1** (Image-Pin, Nov 2026).  
+**Produktion CT 121:** Paperless **3.6.1** (Image-Pin, Dez 2026).  
 **Classifier:** API weiterhin `Accept: application/json; version=9` (kompatibel).
 
-Ausführliche UI-Anpassungen: [PAPERLESS_CUSTOMIZATION.md](./PAPERLESS_CUSTOMIZATION.md) · Upgrade-Historie: [UPGRADE_V3.md](./UPGRADE_V3.md)
+Ausführliche UI-Anpassungen: [PAPERLESS_CUSTOMIZATION.md](./PAPERLESS_CUSTOMIZATION.md) · **Patch-Upgrades (3.5→3.6):** [UPGRADE_PATCH.md](./UPGRADE_PATCH.md) · Erst-Migration 2→3: [UPGRADE_V3.md](./UPGRADE_V3.md)
 
 ---
 
@@ -133,18 +133,21 @@ KI (Chat, Suggestions, eigener Embedding-Key): nur relevant, wenn aktiv — wir 
 
 ---
 
-## Upgrade 3.1.2 → 3.5.1 (Kurz)
+## Patch-Upgrade v3 (z. B. 3.5.1 → 3.6.1)
 
-Bereits auf v3-Migration:
+**Vollständige Anleitung:** [UPGRADE_PATCH.md](./UPGRADE_PATCH.md) (NFS-chown-Logs, `PAPERLESS_DATA_DIR`, USERMAP, Verifikation).
+
+Kurz — **nur `webserver`**, nie `docker compose pull` ohne Service:
 
 ```bash
 cd /opt/paperless
-cp docker-compose.yml docker-compose.yml.bak-pre351
-# image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1
+cp docker-compose.yml docker-compose.yml.bak-pre361
+cp .env .env.bak-pre361
+# compose: ghcr.io/paperless-ngx/paperless-ngx:3.6.1
 docker compose pull webserver
 docker compose up -d --force-recreate webserver
-docker compose logs -f webserver   # bis «ready»
-cd /opt/paperless-ngx-classifier && ./scripts/paperless-version-check.sh
+# Logs: bis init-complete / Paperless-ngx version v3.6.x (chown-Spam auf NFS ist oft harmlos)
+cd /opt/paperless-ngx-classifier && PAPERLESS_TARGET_VERSION=3.6.1 ./scripts/paperless-version-check.sh
 ```
 
 Kein Downgrade ohne PBS-Snapshot. Release Notes: [GitHub Releases](https://github.com/paperless-ngx/paperless-ngx/releases).
@@ -197,6 +200,6 @@ Danach **neu einloggen** (oder Session-Refresh). Privat mehr Kontext: `doku/pve2
 - [ ] Mindestens eine Shared View «Offene Rechnungen» mit Rechte für Haushalt
 - [ ] Dashboard pro Benutzer: Sidebar + 1–2 Widgets
 - [ ] Steuerjahr-Spalte in Steuer-Ansichten sichtbar
-- [ ] `paperless-version-check.sh` → Pin **3.5.1**
+- [ ] `paperless-version-check.sh` → Pin **3.6.1** · Index auf LVM: `ls /mnt/paperless-data/data/index`
 - [ ] Optional: Barcode-Store + ein Test-PDF
 - [ ] Optional: ein Workflow nur für manuellen Test (kein Konflikt mit post_consume)
