@@ -6,6 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from document_date import (  # noqa: E402
     extract_document_issue_date,
+    mail_bridge_received_date,
     resolve_issue_date,
     validate_issue_date,
 )
@@ -89,3 +90,15 @@ def test_resolve_discards_suspicious_ocr_without_vision_llm():
     iso, src, _ = resolve_issue_date(ocr, None, None, 2026, set())
     assert iso is None
     assert src == ""
+
+
+def test_mail_bridge_header_iso_datum():
+    text = "E-Mail\nBetreff: Rechnung\nDatum: 2024-08-11 14:30 UTC\nInhalt"
+    iso, src = extract_document_issue_date(text)
+    assert iso == "2024-08-11"
+    assert "mail_bridge" in src
+
+
+def test_mail_bridge_filename_date():
+    assert mail_bridge_received_date("mail_20240811_uid42_jysk.pdf") == "2024-08-11"
+    assert mail_bridge_received_date("scan_rechnung.pdf") is None

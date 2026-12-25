@@ -67,6 +67,7 @@ from document_date import (
     DATUM_PROMPT_HINT,
     birth_dates_from_family,
     extract_document_issue_date,
+    mail_bridge_received_date,
     resolve_issue_date,
     validate_issue_date,
 )
@@ -4744,6 +4745,17 @@ def main():
             vision_datum,
             llm_datum,
         )
+
+    if not datum:
+        _mail_iso = mail_bridge_received_date(DOCUMENT_FILE_NAME)
+        if _mail_iso:
+            _v, _susp = validate_issue_date(_mail_iso, _scan_year, _birth_exclude)
+            if _v:
+                datum = _v
+                _datum_quelle = "mail:filename"
+                if _susp and decision.get("confidence") == "hoch":
+                    decision["confidence"] = "mittel"
+                log.info("Ausstellungsdatum (Mail-Bridge): %s", datum)
 
     # Steuerjahr — wenn Tag Steuerrelevant gesetzt (fix_tags / LLM)
     _steuerjahr: int | None = None

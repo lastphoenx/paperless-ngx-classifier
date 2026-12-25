@@ -76,15 +76,43 @@ def _parse_month_name_after_city(m: re.Match) -> str | None:
     return _parse_month_name(m)
 
 
+_ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+
+
+def _parse_iso(m: re.Match) -> str | None:
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    return _to_iso(d, mo, y)
+
+
+def mail_bridge_received_date(filename: str | None) -> str | None:
+    """Empfangsdatum aus mail-paperless-bridge-Dateiname: mail_YYYYMMDD_uid….pdf."""
+    if not filename:
+        return None
+    m = re.match(r"(?i)^mail_(\d{8})_uid\d+", filename.strip())
+    if not m:
+        return None
+    chunk = m.group(1)
+    try:
+        iso = f"{chunk[0:4]}-{chunk[4:6]}-{chunk[6:8]}"
+        datetime.strptime(iso, "%Y-%m-%d")
+        return iso
+    except ValueError:
+        return None
+
+
 def _find_date_after(text: str, start: int, window: int = 120) -> tuple[str | None, str]:
     """Erstes Datum in text[start:start+window]."""
     chunk = text[start : start + window]
     for pat, parser in [
+        (_ISO_DATE, _parse_iso),
         (_DATE_NUMERIC, _parse_numeric),
         (_DATE_MONTH_NAME, _parse_month_name),
         (_DATE_MONTH_NAME2, _parse_month_name),
     ]:
-        m = re.search(pat, chunk, re.IGNORECASE)
+        if isinstance(pat, re.Pattern):
+            m = pat.search(chunk)
+        else:
+            m = re.search(pat, chunk, re.IGNORECASE)
         if m:
             iso = parser(m)
             if iso:
@@ -117,7 +145,15 @@ def extract_document_issue_date(
             if iso and iso not in exclude:
                 return iso, "signal:ort_und_datum"
 
-    # 2. «Erstellt am» / «Ausgestellt am» / «Fait à» / «Emesso il»
+    # 2a. Mail-Bridge-Kopf: «Datum: 2024-08-11 12:00 UTC» (vor generischem «datum:» unten)
+    for m in re.finditer(r"datum\s*:\s*(\d{4}-\d{2}-\d{2})", text, re.IGNORECASE):
+        iso = m.group(1)
+        if iso not in exclude:
+            v_iso, _ = validate_issue_date(iso, datetime.now().year, exclude)
+            if v_iso:
+                return v_iso, "signal:mail_bridge_header"
+
+    # 2. «Erstellt am» / «Ausgestellt am» / «Fait à» / «Emesso il» / «Datum: …» (nicht-ISO)
     for label in (
         r"erstellt\s+am",
         r"ausgestellt\s+am",

@@ -2162,6 +2162,30 @@ function renderDocTypePicker(pickerId, hiddenId, selectedValue) {
   });
 }
 
+function renderDocTypeIdPicker(pickerId, hiddenId, selectedId) {
+  return renderListPicker({
+    pickerId,
+    hiddenId,
+    items: window._allDocTypes || allDocTypes || [],
+    selectedValue: selectedId != null && selectedId !== '' ? String(selectedId) : '',
+    emptyLabel: '— kein Typ —',
+    valueKey: 'id',
+    searchPlaceholder: 'Dokumenttyp filtern…',
+  });
+}
+
+function renderStoragePathPicker(pickerId, hiddenId, selectedId) {
+  return renderListPicker({
+    pickerId,
+    hiddenId,
+    items: allStoragePaths || [],
+    selectedValue: selectedId != null && selectedId !== '' ? String(selectedId) : '',
+    emptyLabel: '— Ordner wählen —',
+    valueKey: 'id',
+    searchPlaceholder: 'Ordnerpfad filtern…',
+  });
+}
+
 function renderStoragePathAddPicker(pickerId, tagContainerId) {
   return renderListPicker({
     pickerId,
@@ -4149,13 +4173,17 @@ function collectDocReviewCorrectionFields() {
   const dtEl   = document.getElementById('dr-dt');
   const titleEl = document.getElementById('dr-title');
   const belegEl = document.getElementById('dr-belegdatum');
+  const spId = spEl?.value ? parseInt(spEl.value, 10) : null;
+  const spName = spId
+    ? (allStoragePaths.find(s => String(s.id) === String(spId)) || {}).name || null
+    : null;
   return {
     title: titleEl ? titleEl.value.trim() : '',
     created: belegEl ? readDateInputCh(belegEl) : '',
-    storage_path_id:   spEl?.value ? parseInt(spEl.value) : null,
-    storage_path_name: spEl?.options[spEl.selectedIndex]?.text?.trim() || null,
-    correspondent_id:  corrEl?.value ? parseInt(corrEl.value) : null,
-    document_type_id:  dtEl?.value ? parseInt(dtEl.value) : null,
+    storage_path_id:   spId,
+    storage_path_name: spName,
+    correspondent_id:  corrEl?.value ? parseInt(corrEl.value, 10) : null,
+    document_type_id:  dtEl?.value ? parseInt(dtEl.value, 10) : null,
     tag_ids:   tagsEl ? Array.from(tagsEl.selectedOptions).map(o => parseInt(o.value)) : [],
     tag_names: tagsEl ? Array.from(tagsEl.selectedOptions).map(o => o.text.trim()) : [],
   };
@@ -5201,9 +5229,11 @@ async function selectDocReview(i) {
   const previewUrl = pmDocPdfEmbed(entry.document_id);
   const paperlessUrl = paperlessDocUrl(entry.document_id);
 
-  // Select Options — Vorauswahl basierend auf aktuellem Dokument-Zustand
-  const spOptions = allStoragePaths.map(sp =>
-    `<option value="${sp.id}" ${sp.name===entry.pfad?'selected':''}>${sp.name}</option>`).join('');
+  const selectedSpId = (() => {
+    if (doc?.storage_path) return doc.storage_path;
+    const byName = allStoragePaths.find(sp => sp.name === entry.pfad);
+    return byName?.id ?? '';
+  })();
   const corrPickerHtml = renderCorrPicker({
     pickerId: 'dr-corr-picker',
     hiddenId: 'dr-corr',
@@ -5215,10 +5245,8 @@ async function selectDocReview(i) {
   const tagOptions = allTags.map(t =>
     `<option value="${t.id}" ${currentTagIds.includes(t.id)?'selected':''}>${t.name}</option>`).join('');
 
-  // Dokumenttyp Options — jetzt synchron da _allDocTypes bereits geladen
-  const dtOptions = `<option value="">— kein Typ —</option>` +
-    (window._allDocTypes||[]).map(dt =>
-      `<option value="${dt.id}" ${dt.id===doc?.document_type?'selected':''}>${dt.name}</option>`).join('');
+  const dtPickerHtml = renderDocTypeIdPicker('dr-dt-picker', 'dr-dt', doc?.document_type ?? '');
+  const spPickerHtml = renderStoragePathPicker('dr-sp-picker', 'dr-sp', selectedSpId);
 
   panel.innerHTML = `
     <div class="card" style="padding:0;overflow:hidden">
@@ -5302,7 +5330,7 @@ async function selectDocReview(i) {
           </div>
           <div class="field-group" style="margin:0">
             <label>Ordner</label>
-            <select id="dr-sp">${spOptions}</select>
+            ${spPickerHtml}
           </div>
           <div class="field-group" style="margin:0">
             <label>Korrespondent</label>
@@ -5310,7 +5338,7 @@ async function selectDocReview(i) {
           </div>
           <div class="field-group" style="margin:0">
             <label>Dokumenttyp</label>
-            <select id="dr-dt">${dtOptions}</select>
+            ${dtPickerHtml}
           </div>
           <div class="field-group docreview-tags-full" style="margin:0">
             <label>Tags (Mehrfachauswahl)</label>
